@@ -22,9 +22,9 @@ function nav(screen,params={}){stack.push({screen,...params});render()}
 function back(){if(stack.length>1)stack.pop();render()}
 function goHome(){stack=[{screen:'home'}];render()}
 function tab(screen){stack=[{screen}];render()}
-const app=document.getElementById('app'),top=document.getElementById('topbar'),bottom=document.getElementById('bottomnav');
+const app=document.getElementById('app'),topbarEl=document.getElementById('topbar'),bottom=document.getElementById('bottomnav');
 function header(title,showBack){
-  top.innerHTML=(showBack?'<button class="back" onclick="back()">رجوع</button>':'')+'<h1>'+esc(title)+'</h1>'+(me()?'<span>'+esc(me().name)+'</span>':'<span>اطلاع فقط</span>');
+  topbarEl.innerHTML=(showBack?'<button class="back" onclick="back()">رجوع</button>':'')+'<h1>'+esc(title)+'</h1>'+(me()?'<span>'+esc(me().name)+'</span>':'<span>اطلاع فقط</span>');
   const cur=stack[stack.length-1].screen;
   bottom.innerHTML=[['home','البلدان'],['servants','الخدام'],['search','بحث'],['supervisor','المشرف']].map(([s,t])=>'<button class="'+(cur===s?'active':'')+'" onclick="tab(\''+s+'\')">'+t+'</button>').join('');
 }
