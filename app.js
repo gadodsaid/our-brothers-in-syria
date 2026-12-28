@@ -1,9 +1,15 @@
 const KEY='obs-data-v1';
+const SB_URL='https://ucswynbqdrugqgumtgrr.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVjc3d5bmJxZHJ1Z3FndW10Z3JyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0NjE1NzIsImV4cCI6MjExNDAzNzU3Mn0.ERFtZsNO4AD-8KttgETq3PsefvR33DeHHguaPqN3mAI';
+function sbHeaders(extra){return Object.assign({'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'},extra||{})}
+async function pullRemote(){try{const r=await fetch(SB_URL+'/rest/v1/app_state?id=eq.main&select=data',{headers:sbHeaders()});if(!r.ok)return null;const rows=await r.json();return rows.length?rows[0].data:null}catch(e){return null}}
+let pushTimer=null;
+function pushRemote(){clearTimeout(pushTimer);pushTimer=setTimeout(async()=>{try{const data=Object.assign({},db);delete data.session;await fetch(SB_URL+'/rest/v1/app_state',{method:'POST',headers:sbHeaders({'Prefer':'resolution=merge-duplicates'}),body:JSON.stringify({id:'main',data:data,updated_at:new Date().toISOString()})})}catch(e){}},400)}
 const GOVS=['دمشق','ريف دمشق','حلب','حمص','حماة','اللاذقية','طرطوس','إدلب','درعا','السويداء','القنيطرة','دير الزور','الرقة','الحسكة'];
 let db=load();
 let stack=[{screen:'home'}];
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||null}catch(e){return null}}
-function save(){localStorage.setItem(KEY,JSON.stringify(db))}
+function save(){localStorage.setItem(KEY,JSON.stringify(db));pushRemote()}
 function uid(){return Math.random().toString(36).slice(2,10)}
 function code(){return Array.from({length:6},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('')}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -241,4 +247,25 @@ function delRegion(cid,rid){if(!confirm('حذف هذه المحافظة / الم
 function delPerson(cid,rid,pid){if(!confirm('حذف هذا الشخص؟'))return;const r=region(cid,rid);r.persons=r.persons.filter(p=>p.id!==pid);save();back()}
 function delServant(id){if(!confirm('حذف هذا الخادم؟'))return;db.servants=db.servants.filter(s=>s.id!==id);db.countries.forEach(c=>c.regions.forEach(r=>r.persons.forEach(p=>{if(p.servantId===id)p.servantId=''})));save();tab('servants')}
 function delUpdate(cid,rid,pid,uid2){if(!confirm('حذف هذا المستجد؟'))return;const p=person(cid,rid,pid);p.updates=p.updates.filter(u=>u.id!==uid2);save();render()}
-render();
+(async function init(){
+  render();
+  const remote=await pullRemote();
+  if(remote&&remote.supervisors){
+    const sess=db.session;
+    db=remote;db.session=sess;
+    localStorage.setItem(KEY,JSON.stringify(db));
+    render();
+  }else if(db.supervisors.length){
+    pushRemote();
+  }
+  setInterval(async()=>{
+    const cur=stack[stack.length-1].screen;
+    if(cur==='form')return;
+    const r=await pullRemote();
+    if(r&&r.supervisors&&JSON.stringify(r)!==JSON.stringify(Object.assign({},db,{session:undefined}))){
+      const sess=db.session;db=r;db.session=sess;
+      localStorage.setItem(KEY,JSON.stringify(db));
+      render();
+    }
+  },15000);
+})();
