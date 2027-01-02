@@ -37,6 +37,10 @@
     border: 0; border-radius: 10px; background: #c9a227; color: #171106; cursor: pointer;
   }
   button:disabled { opacity: .55; cursor: wait; }
+  .btn-row { display: flex; gap: 10px; }
+  .btn-row button { flex: 1 1 0; }
+  #shareFallback { margin-top: 16px; }
+  #shareUrlInput { direction: ltr; font-size: 14px; }
   #msg { min-height: 26px; margin-top: 16px; font-size: 15px; line-height: 1.7; }
   #msg.err { color: #ff9d8a; }
   #msg.ok { color: #a8e6a1; }
@@ -53,8 +57,11 @@
   الإصدار الجديد يستبدل الإصدارات قبله تمامًا ويحل محلها.</p>
 
   <section id="updateBox" aria-label="تحديث التطبيق">
-    <button id="checkBtn" type="button">تحقق من التحديثات</button>
-    <p class="sub">يُفحص أحدث إصدار تلقائيًا عند فتح هذه الصفحة، وهذا الزر يعيد الفحص متى شئت قبل الدخول، بلا أي بيانات. إن كان إصدارك أقل من أحدث إصدار، سجّل الدخول ثم اضغط «حدّث الآن»؛ يثبت فوق القديم بنفس التوقيع وبلا فقدان بيانات.</p>
+    <div class="btn-row">
+      <button id="checkBtn" type="button">تحقق من التحديثات</button>
+      <button id="shareBtn" type="button" style="background:#2a333f;color:#f3ead2">مشاركة التطبيق</button>
+    </div>
+    <p class="sub">يُفحص أحدث إصدار تلقائيًا عند فتح هذه الصفحة، وزر التحقق يعيد الفحص متى شئت قبل الدخول، بلا أي بيانات. إن كان إصدارك أقل من أحدث إصدار، سجّل الدخول ثم اضغط «حدّث الآن»؛ يثبت فوق القديم بنفس التوقيع وبلا فقدان بيانات. وزر المشاركة يرسل رابط هذه البوابة العام فقط، بلا أي بيانات ولا روابط إعداد أو دعوات.</p>
     <button id="updateBtn" type="button" style="background:#2a333f;color:#f3ead2">إلغاء النسخة القديمة وفتح أحدث صفحة</button>
     <p class="sub">إذا كان التطبيق القديم منصّبًا عندك من المتصفح، اضغط هذا الزر أولًا. سيُلغي النسخة القديمة المحفوظة على الجهاز ويعيد فتح أحدث صفحة، بلا حذف بياناتك على الخادم.</p>
     <label for="setupPaste">عندك رابط إعداد؟ الصقه هنا (احتياط فقط)</label>
@@ -84,10 +91,18 @@
   <section id="downloadBox" class="hidden">
     <p class="sub" id="welcome"></p>
     <button id="downloadBtn" type="button">حدّث الآن — تنزيل أحدث إصدار</button>
-    <button id="checkBtn2" type="button" style="background:#2a333f;color:#f3ead2">تحقق من التحديثات</button>
+    <div class="btn-row">
+      <button id="checkBtn2" type="button" style="background:#2a333f;color:#f3ead2">تحقق من التحديثات</button>
+      <button id="shareBtn2" type="button" style="background:#2a333f;color:#f3ead2">مشاركة التطبيق</button>
+    </div>
     <button id="logoutBtn" type="button" style="background:#2a333f;color:#f3ead2">تسجيل الخروج</button>
   </section>
 
+  <div id="shareFallback" class="hidden">
+    <label for="shareUrlInput">رابط التطبيق — انسخه يدويًا</label>
+    <input id="shareUrlInput" type="text" readonly
+      value="https://gadodsaid.github.io/our-brothers-in-syria/">
+  </div>
   <div id="msg" role="status"></div>
   <div id="versionInfo"></div>
 </main>
@@ -184,6 +199,57 @@
   document.getElementById("checkBtn").addEventListener("click", function () { checkVersion(true); });
   document.getElementById("checkBtn2").addEventListener("click", function () { checkVersion(true); });
   checkVersion(false); // فحص تلقائي عند الفتح
+
+  // مشاركة التطبيق: رابط البوابة العام الثابت فقط، أبدًا لا عنوان الصفحة
+  // الحالي (قد يحمل رابط إعداد) ولا أي دعوة أو رمز أو بيانات. تفتح مشاركة
+  // النظام مباشرة، وإن لم تتوفر أو فشلت نُسخ الرابط مع تأكيد مرئي، وإن
+  // فشل النسخ ظهر الرابط في حقل للنسخ اليدوي. إلغاء المستخدم صامت.
+  var PORTAL_URL = "https://gadodsaid.github.io/our-brothers-in-syria/";
+  function manualShare() {
+    var box = document.getElementById("shareFallback");
+    var input = document.getElementById("shareUrlInput");
+    box.classList.remove("hidden");
+    input.value = PORTAL_URL;
+    try { input.focus(); input.select(); } catch (e) {}
+    show("تعذّر النسخ التلقائي. انسخ رابط التطبيق الظاهر يدويًا: " + PORTAL_URL, "err");
+  }
+  function copyShareLink() {
+    var done = function () {
+      document.getElementById("shareFallback").classList.add("hidden");
+      show("نُسخ رابط التطبيق ✓ الصقه أين تشاء؛ هو رابط بوابة التنزيل العام فقط.", "ok");
+    };
+    var legacy = function () {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = PORTAL_URL;
+        ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand && document.execCommand("copy");
+        ta.remove();
+        if (ok) done(); else manualShare();
+      } catch (e) { manualShare(); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(PORTAL_URL).then(done).catch(legacy);
+    else legacy();
+  }
+  function shareApp() {
+    var data = { title: "Our Brothers in Syria",
+      text: "تطبيق Our Brothers in Syria للمشرفين — رابط بوابة التنزيل المحمي:",
+      url: PORTAL_URL };
+    if (navigator.share &&
+        !(navigator.canShare && !navigator.canShare(data))) {
+      navigator.share(data).then(function () {
+        show("تمت مشاركة رابط التطبيق ✓", "ok");
+      }).catch(function (err) {
+        if (err && err.name === "AbortError") return; // إلغاء المستخدم: صمت
+        copyShareLink();
+      });
+    } else copyShareLink();
+  }
+  document.getElementById("shareBtn").addEventListener("click", shareApp);
+  document.getElementById("shareBtn2").addEventListener("click", shareApp);
 
   // رابط إعداد لمرة واحدة: يأتي بعد # فلا يصل إلى خادم الصفحة،
   // ونمسحه من شريط العنوان فورًا حتى لا يبقى في سجل المتصفح.
